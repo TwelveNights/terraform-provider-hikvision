@@ -1,0 +1,11 @@
+# Build artifacts
+/terraform-provider-hikvision
+/terraform-provider-hikvision.exe
+/dist/
+
+# Terraform / OpenTofu local files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+.tofurc

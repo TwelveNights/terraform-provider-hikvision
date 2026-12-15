@@ -1,0 +1,1 @@
+tofu import hikvision_device_info.nvr device_info

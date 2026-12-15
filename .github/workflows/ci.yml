@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@v1
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - run: go build .
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Regenerate docs and check for drift
+        run: |
+          go generate ./...
+          if [ -n "$(git status --porcelain docs/)" ]; then
+            echo "docs/ is out of date; run 'go generate ./...' and commit the changes"
+            git status --short docs/
+            git diff docs/
+            exit 1
+          fi
+      - name: Validate docs for Terraform/OpenTofu Registry
+        run: go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs@v0.25.0 validate --provider-name hikvision
