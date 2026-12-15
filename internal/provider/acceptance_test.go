@@ -175,13 +175,14 @@ func newMockNVR(t *testing.T) *mockNVR {
 <samplingInterval>2</samplingInterval><startTriggerTime>500</startTriggerTime><endTriggerTime>500</endTriggerTime>
 <MotionDetectionLayout version="2.0">
 <sensitivityLevel>60</sensitivityLevel>
-<layout><targetType>human,vehicle</targetType></layout>
+<layout><gridMap>ffff</gridMap></layout>
+<targetType>human,vehicle</targetType>
 </MotionDetectionLayout>
 </MotionDetection>`,
 			"/ISAPI/System/Video/inputs/channels/1/motionDetection": `<?xml version="1.0" encoding="UTF-8"?>
 <MotionDetection version="2.0" xmlns="http://www.isapi.org/ver20/XMLSchema">
 <enabled>true</enabled>
-<MotionDetectionLayout version="2.0"><sensitivityLevel>50</sensitivityLevel></MotionDetectionLayout>
+<MotionDetectionLayout version="2.0"><sensitivityLevel>50</sensitivityLevel><layout><targetType>vehicle</targetType></layout></MotionDetectionLayout>
 </MotionDetection>`,
 		},
 	}
@@ -383,6 +384,7 @@ resource "hikvision_motion_detection" "analog1" {
   channel_type      = "analog"
   enabled           = false
   sensitivity_level = 40
+  target_type       = "vehicle"
 }
 
 resource "hikvision_isapi_xml" "custom" {
@@ -395,6 +397,7 @@ resource "hikvision_isapi_xml" "custom" {
 
 	cfgUpdate := strings.ReplaceAll(cfgCreate, `mode                   = "irLight"`, `mode                   = "close"`)
 	cfgUpdate = strings.ReplaceAll(cfgUpdate, `pre_record_seconds     = 10`, `pre_record_seconds     = 15`)
+	cfgUpdate = strings.ReplaceAll(cfgUpdate, `ntp_host     = "192.0.2.1"`, `ntp_host     = "pool.ntp.org"`)
 
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -432,6 +435,7 @@ resource "hikvision_isapi_xml" "custom" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("hikvision_supplement_light.ch1", "mode", "close"),
 					resource.TestCheckResourceAttr("hikvision_record_track.ch1", "pre_record_seconds", "15"),
+					resource.TestCheckResourceAttr("hikvision_system_time.this", "ntp_host", "pool.ntp.org"),
 				),
 			},
 			// Simulate out-of-band UI drift and confirm Terraform detects and remediates it.

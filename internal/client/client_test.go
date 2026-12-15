@@ -67,6 +67,15 @@ func TestXMLRoundTripPatchAndEscaping(t *testing.T) {
 	if v, _ := reparsed.Get("customLabel"); v != `Front & <Door> "1"` {
 		t.Fatalf("escaped value round-trip mismatch: %q", v)
 	}
+	if !reparsed.Delete("EventIntelligenceModeCfg/associatedVMDHuman") {
+		t.Fatalf("expected Delete to return true for existing element")
+	}
+	if reparsed.Has("EventIntelligenceModeCfg/associatedVMDHuman") {
+		t.Fatalf("expected deleted element to be absent")
+	}
+	if reparsed.Delete("EventIntelligenceModeCfg/associatedVMDHuman") {
+		t.Fatalf("expected second Delete to return false")
+	}
 }
 
 func TestSessionLoginV2AndRebootWarning(t *testing.T) {

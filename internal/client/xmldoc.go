@@ -157,6 +157,30 @@ func (n *XMLNode) Set(path, value string) bool {
 	return true
 }
 
+// Delete removes the first child matching path, if present. Returns true if an
+// element was removed.
+func (n *XMLNode) Delete(path string) bool {
+	parts := splitPath(path)
+	if len(parts) == 0 {
+		return false
+	}
+	parent := n
+	if len(parts) > 1 {
+		parent = n.Find(strings.Join(parts[:len(parts)-1], "/"))
+		if parent == nil {
+			return false
+		}
+	}
+	leaf := parts[len(parts)-1]
+	for i, ch := range parent.Children {
+		if ch.Name == leaf {
+			parent.Children = append(parent.Children[:i], parent.Children[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
+
 // Marshal serializes the tree back to UTF-8 XML, preserving element order and
 // original attributes (including xmlns and version).
 func (n *XMLNode) Marshal() ([]byte, error) {

@@ -102,6 +102,16 @@ func (r *motionDetectionResource) resourceID(id int64, chType string) string {
 	return fmt.Sprintf("%s:%d", chType, id)
 }
 
+func motionTargetTypePath(doc *client.XMLNode) string {
+	if doc.Has("MotionDetectionLayout/targetType") {
+		return "MotionDetectionLayout/targetType"
+	}
+	if doc.Has("MotionDetectionLayout/layout/targetType") {
+		return "MotionDetectionLayout/layout/targetType"
+	}
+	return "MotionDetectionLayout/targetType"
+}
+
 func (r *motionDetectionResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan motionDetectionModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -137,7 +147,7 @@ func (r *motionDetectionResource) Read(ctx context.Context, req resource.ReadReq
 	readBool(doc, "enabled", &state.Enabled, true, &resp.Diagnostics)
 	readBool(doc, "enableHighlight", &state.EnableHighlight, importAll, &resp.Diagnostics)
 	readInt64(doc, "MotionDetectionLayout/sensitivityLevel", &state.SensitivityLevel, importAll, &resp.Diagnostics)
-	readString(doc, "MotionDetectionLayout/layout/targetType", &state.TargetType, importAll)
+	readString(doc, motionTargetTypePath(doc), &state.TargetType, importAll)
 	readInt64(doc, "samplingInterval", &state.SamplingInterval, importAll, &resp.Diagnostics)
 	readInt64(doc, "startTriggerTime", &state.StartTriggerTime, importAll, &resp.Diagnostics)
 	readInt64(doc, "endTriggerTime", &state.EndTriggerTime, importAll, &resp.Diagnostics)
@@ -190,7 +200,7 @@ func (r *motionDetectionResource) apply(ctx context.Context, plan *motionDetecti
 		setOptBool(doc, "enabled", plan.Enabled, &changed)
 		setOptBool(doc, "enableHighlight", plan.EnableHighlight, &changed)
 		setOptInt64(doc, "MotionDetectionLayout/sensitivityLevel", plan.SensitivityLevel, &changed)
-		setOptString(doc, "MotionDetectionLayout/layout/targetType", plan.TargetType, &changed)
+		setOptString(doc, motionTargetTypePath(doc), plan.TargetType, &changed)
 		setOptInt64(doc, "samplingInterval", plan.SamplingInterval, &changed)
 		setOptInt64(doc, "startTriggerTime", plan.StartTriggerTime, &changed)
 		setOptInt64(doc, "endTriggerTime", plan.EndTriggerTime, &changed)
@@ -205,7 +215,7 @@ func (r *motionDetectionResource) apply(ctx context.Context, plan *motionDetecti
 		verifyBool(res.Doc, "enabled", "enabled", plan.Enabled, diags)
 		verifyBool(res.Doc, "enableHighlight", "enable_highlight", plan.EnableHighlight, diags)
 		verifyInt64(res.Doc, "MotionDetectionLayout/sensitivityLevel", "sensitivity_level", plan.SensitivityLevel, diags)
-		verifyString(res.Doc, "MotionDetectionLayout/layout/targetType", "target_type", plan.TargetType, diags)
+		verifyString(res.Doc, motionTargetTypePath(res.Doc), "target_type", plan.TargetType, diags)
 		verifyInt64(res.Doc, "samplingInterval", "sampling_interval", plan.SamplingInterval, diags)
 		verifyInt64(res.Doc, "startTriggerTime", "start_trigger_time", plan.StartTriggerTime, diags)
 		verifyInt64(res.Doc, "endTriggerTime", "end_trigger_time", plan.EndTriggerTime, diags)

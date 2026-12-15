@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"net"
+	"strings"
 
 	"github.com/TwelveNights/terraform-provider-hikvision/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
@@ -174,11 +176,17 @@ func (r *systemTimeResource) apply(ctx context.Context, plan *systemTimeModel, d
 					if doc.Set("NTPServer/ipAddress", host) {
 						changed = true
 					}
+					if doc.Delete("NTPServer/hostName") {
+						changed = true
+					}
 				} else {
 					if doc.Set("NTPServer/addressingFormatType", "hostname") {
 						changed = true
 					}
 					if doc.Set("NTPServer/hostName", host) {
+						changed = true
+					}
+					if doc.Delete("NTPServer/ipAddress") {
 						changed = true
 					}
 				}
@@ -188,20 +196,40 @@ func (r *systemTimeResource) apply(ctx context.Context, plan *systemTimeModel, d
 			return changed, nil
 		})
 		if err != nil {
+			// Some NVR firmware returns HTTP 400 (badPort) on hostname NTP PUTs even
+			// after persisting the new NTP server. Re-read and accept with a warning
+			// only if every requested attribute actually persisted on the device.
+			if strings.Contains(err.Error(), "badPort") {
+				if reread, getErr := r.client.GetXML(ctx, "/ISAPI/System/time/ntpServers"); getErr == nil {
+					var verifyDiags diag.Diagnostics
+					verifyNTP(reread, plan, &verifyDiags)
+					if !verifyDiags.HasError() {
+						diags.AddWarning(
+							"NTP Server Persisted With Firmware Warning",
+							fmt.Sprintf("Device returned %v on PUT /ISAPI/System/time/ntpServers, but read-after-write confirmed the requested NTP settings were persisted.", err),
+						)
+						return
+					}
+				}
+			}
 			diags.AddError("Failed to update /ISAPI/System/time/ntpServers", err.Error())
 			return
 		}
 		warnIfRebootRequired(ntpRes, "/ISAPI/System/time/ntpServers", diags)
 		if ntpRes.Changed {
-			if !plan.NTPHost.IsNull() && !plan.NTPHost.IsUnknown() {
-				if net.ParseIP(plan.NTPHost.ValueString()) != nil {
-					verifyString(ntpRes.Doc, "NTPServer/ipAddress", "ntp_host", plan.NTPHost, diags)
-				} else {
-					verifyString(ntpRes.Doc, "NTPServer/hostName", "ntp_host", plan.NTPHost, diags)
-				}
-			}
-			verifyInt64(ntpRes.Doc, "NTPServer/portNo", "ntp_port", plan.NTPPort, diags)
-			verifyInt64(ntpRes.Doc, "NTPServer/synchronizeInterval", "ntp_interval", plan.NTPInterval, diags)
+			verifyNTP(ntpRes.Doc, plan, diags)
 		}
 	}
+}
+
+func verifyNTP(doc *client.XMLNode, plan *systemTimeModel, diags *diag.Diagnostics) {
+	if !plan.NTPHost.IsNull() && !plan.NTPHost.IsUnknown() {
+		if net.ParseIP(plan.NTPHost.ValueString()) != nil {
+			verifyString(doc, "NTPServer/ipAddress", "ntp_host", plan.NTPHost, diags)
+		} else {
+			verifyString(doc, "NTPServer/hostName", "ntp_host", plan.NTPHost, diags)
+		}
+	}
+	verifyInt64(doc, "NTPServer/portNo", "ntp_port", plan.NTPPort, diags)
+	verifyInt64(doc, "NTPServer/synchronizeInterval", "ntp_interval", plan.NTPInterval, diags)
 }
